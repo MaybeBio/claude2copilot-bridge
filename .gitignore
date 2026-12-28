@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.vsix
+
+# local / AI tooling and design docs (not part of the source repo)
+CLAUDE.md
+.superpowers/
+docs/
+refers/
+pnpm-workspace.yaml
+*.log
+.DS_Store

@@ -1,0 +1,232 @@
+{
+  "name": "claude2copilot-session-bridge",
+  "displayName": "Claude Code <-> Copilot Chat Session Bridge",
+  "description": "Browse and resume Claude Code sessions in VS Code Copilot Chat with the model of your choice, and write Copilot Chat conversations back to Claude Code history.",
+  "publisher": "claude2copilot",
+  "version": "0.8.2",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MaybeBio/claude2copilot-session-bridge.git"
+  },
+  "categories": [
+    "Other",
+    "Chat"
+  ],
+  "keywords": [
+    "claude code",
+    "copilot chat",
+    "copilot",
+    "session",
+    "bridge",
+    "ai"
+  ],
+  "engines": {
+    "vscode": "^1.150.0"
+  },
+  "extensionKind": [
+    "workspace"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onView:claude2copilot.bridgeChat",
+    "onView:claude2copilot.claudeSessions",
+    "onView:claude2copilot.copilotSessions",
+    "onChatParticipant:claude2copilot.bridge"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "claude2copilot",
+          "title": "Claude <-> Copilot",
+          "icon": "$(arrow-swap)"
+        }
+      ]
+    },
+    "views": {
+      "claude2copilot": [
+        {
+          "id": "claude2copilot.bridgeChat",
+          "name": "Bridge Chat",
+          "type": "webview"
+        },
+        {
+          "id": "claude2copilot.claudeSessions",
+          "name": "Claude Code Sessions"
+        },
+        {
+          "id": "claude2copilot.copilotSessions",
+          "name": "Copilot Chat Sessions"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "claude2copilot.importSession",
+        "title": "Claude <-> Copilot: Resume Claude Session in Bridge Chat"
+      },
+      {
+        "command": "claude2copilot.exportSession",
+        "title": "Claude <-> Copilot: Export Copilot Session to Claude Code"
+      },
+      {
+        "command": "claude2copilot.previewClaudeSession",
+        "title": "Claude <-> Copilot: Preview Claude Session"
+      },
+      {
+        "command": "claude2copilot.previewCopilotSession",
+        "title": "Claude <-> Copilot: Preview Copilot Session"
+      },
+      {
+        "command": "claude2copilot.refresh",
+        "title": "Claude <-> Copilot: Refresh Sessions"
+      },
+      {
+        "command": "claude2copilot.showLastReport",
+        "title": "Claude <-> Copilot: Show Last Conversion Report"
+      },
+      {
+        "command": "claude2copilot.prefillChat",
+        "title": "Claude <-> Copilot: Prefill Handoff Prompt in Native Copilot Chat"
+      }
+    ],
+    "configuration": {
+      "title": "Claude <-> Copilot Session Bridge",
+      "properties": {
+        "claude2copilot.claudeProjectsDir": {
+          "type": "string",
+          "default": "",
+          "description": "Override the Claude Code projects directory (default: ~/.claude/projects)."
+        },
+        "claude2copilot.copilotUserDataDir": {
+          "type": "string",
+          "default": "",
+          "description": "Override the VS Code User data directory on the remote host (default derived from globalStorageUri, i.e. ~/.vscode-server/data/User)."
+        },
+        "claude2copilot.contextMaxChars": {
+          "type": "number",
+          "default": 24000,
+          "description": "Maximum characters of the handoff prompt prefilled into Copilot Chat."
+        },
+        "claude2copilot.contextTailEntries": {
+          "type": "number",
+          "default": 20,
+          "description": "Number of most recent entries kept when trimming the handoff prompt."
+        },
+        "claude2copilot.experimental.nativeWrite": {
+          "type": "boolean",
+          "default": false,
+          "description": "Reserved for the experimental native Copilot transcript writer (not active in v1)."
+        },
+        "claude2copilot.backupBeforeWrite": {
+          "type": "boolean",
+          "default": true,
+          "description": "Back up an existing exported Claude session file before overwriting it."
+        }
+      }
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "claude2copilot.refresh",
+          "when": "view == claude2copilot.claudeSessions || view == claude2copilot.copilotSessions",
+          "group": "navigation"
+        },
+        {
+          "command": "claude2copilot.showLastReport",
+          "when": "view == claude2copilot.claudeSessions || view == claude2copilot.copilotSessions",
+          "group": "1_report"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "claude2copilot.importSession",
+          "when": "view == claude2copilot.claudeSessions && viewItem == claudeSession",
+          "group": "inline"
+        },
+        {
+          "command": "claude2copilot.previewClaudeSession",
+          "when": "view == claude2copilot.claudeSessions && viewItem == claudeSession",
+          "group": "inline@3"
+        },
+        {
+          "command": "claude2copilot.exportSession",
+          "when": "view == claude2copilot.copilotSessions && viewItem == copilotSession",
+          "group": "inline"
+        },
+        {
+          "command": "claude2copilot.previewCopilotSession",
+          "when": "view == claude2copilot.copilotSessions && viewItem == copilotSession",
+          "group": "inline@2"
+        }
+      ]
+    },
+    "chatParticipants": [
+      {
+        "id": "claude2copilot.bridge",
+        "name": "bridge",
+        "fullName": "Claude Code Bridge",
+        "description": "Browse and resume Claude Code sessions using the model selected in Copilot Chat",
+        "isSticky": true,
+        "commands": [
+          {
+            "name": "resume",
+            "description": "Pick a Claude Code project and session to resume"
+          },
+          {
+            "name": "list",
+            "description": "List Claude Code projects"
+          },
+          {
+            "name": "project",
+            "description": "List sessions in a Claude Code project"
+          },
+          {
+            "name": "open",
+            "description": "Open a Claude Code session by id"
+          },
+          {
+            "name": "diagnose",
+            "description": "Test the currently selected chat model"
+          },
+          {
+            "name": "history",
+            "description": "Show an earlier page of the resumed Claude session history (e.g. /history 2)"
+          },
+          {
+            "name": "context",
+            "description": "Inspect or change how much history is sent to the model (/context last N | full | default)"
+          },
+          {
+            "name": "save",
+            "description": "Save the resumed session plus new Copilot turns as a new Claude Code session"
+          },
+          {
+            "name": "handoff",
+            "description": "Prefill a handoff prompt into native Copilot Chat (optionally /handoff last N or full)"
+          },
+          {
+            "name": "file",
+            "description": "Attach a file from the remote host for context (/file <path>, /file list, /file clear)"
+          }
+        ]
+      }
+    ]
+  },
+  "scripts": {
+    "vscode:prepublish": "node scripts/build.mjs",
+    "build": "node scripts/build.mjs",
+    "watch": "node scripts/build.mjs --watch",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/vscode": "1.150.0",
+    "esbuild": "^0.28.0",
+    "typescript": "^5.9.0",
+    "vitest": "^4.0.0"
+  }
+}

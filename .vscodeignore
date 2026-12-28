@@ -1,0 +1,17 @@
+.vscode/**
+.superpowers/**
+refers/**
+src/**
+test/**
+scripts/**
+docs/**
+CLAUDE.md
+.gitignore
+tsconfig.json
+vitest.config.mts
+pnpm-lock.yaml
+pnpm-workspace.yaml
+*.ts
+**/*.map
+*.vsix
+
