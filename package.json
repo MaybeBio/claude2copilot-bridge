@@ -1,9 +1,9 @@
 {
-  "name": "claude2copilot-session-bridge",
+  "name": "claude2copilot-bridge-vscode",
   "displayName": "Claude2Copilot Bridge",
   "description": "Browse and resume Claude Code sessions in VS Code Copilot Chat with the model of your choice, and write Copilot Chat conversations back to Claude Code history.",
   "publisher": "maybebio",
-  "version": "0.8.4",
+  "version": "0.8.5",
   "license": "MIT",
   "icon": "images/icon.png",
   "repository": {
