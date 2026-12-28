@@ -1,16 +1,12 @@
-<div align="center">
+# Claude2Copilot Bridge for VS Code
 
-<img src="images/icon.png" width="128" alt="Claude2Copilot Bridge" />
+> Browse and resume Claude Code sessions inside VS Code Copilot Chat with any model, then save the conversation back to Claude Code.
 
-# Claude2Copilot Bridge
-
-**Browse and resume Claude Code sessions inside VS Code Copilot Chat with any model, then save the conversation back to Claude Code.**
+![icon](images/icon.png)
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![VS Code](https://img.shields.io/badge/VS%20Code-%5E1.150-007ACC?logo=visualstudiocode&logoColor=white)
 ![Node](https://img.shields.io/badge/Node-%3E%3D22-339933?logo=node.js&logoColor=white)
-
-</div>
 
 ---
 
