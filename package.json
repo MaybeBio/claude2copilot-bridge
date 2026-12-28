@@ -5,6 +5,7 @@
   "publisher": "maybebio",
   "version": "0.8.2",
   "license": "MIT",
+  "icon": "images/icon.png",
   "repository": {
     "type": "git",
     "url": "https://github.com/MaybeBio/claude2copilot-bridge.git"
