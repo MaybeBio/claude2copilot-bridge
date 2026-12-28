@@ -1,4 +1,4 @@
-# Claude Code ↔ Copilot Chat Session Bridge
+# Claude2Copilot Bridge
 
 A VS Code remote extension that moves small tasks between **Claude Code** (on a Linux host) and the **VS Code Copilot Chat** panel (from your Windows desktop over Remote SSH).
 
