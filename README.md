@@ -1,75 +1,243 @@
+<div align="center">
+
+<img src="images/icon.png" width="128" alt="Claude2Copilot Bridge" />
+
 # Claude2Copilot Bridge
 
-A VS Code remote extension that moves small tasks between **Claude Code** (on a Linux host) and the **VS Code Copilot Chat** panel (from your Windows desktop over Remote SSH).
+**Browse and resume Claude Code sessions inside VS Code Copilot Chat with any model, then save the conversation back to Claude Code.**
 
-- **`@bridge` in Copilot Chat (main UI)**: a Copilot Chat participant. `@bridge /list` lists Claude Code projects, `@bridge /project <slug>` lists that project's sessions (labelled with Claude `/branch` custom/agent names, ai-title, or the first user message — never hash ids), and `@bridge /resume` opens a project→session picker. On resume, the history is rendered in readable, collapsible pages (10 turns per page; `/history <page>` for older pages) — the entire history is also loaded as structured multi-turn messages for the model. Continue with `@bridge <question>`; it is sent to the model selected in Copilot Chat's model picker (Copilot or custom providers), and new turns are persisted. Default model context is the **opening task intent + last 10 turns** (tool outputs size-clipped); each reply starts with an estimate note. `/context` shows settings/estimate, `/context last N` changes the recent-turn count, `/context full` keeps all turns. `/handoff` (or `/handoff last N` / `/handoff full`) prefills a single handoff prompt into the native Copilot Chat input box (for Copilot's own agent/Ask mode) using the same context selection; `/file <path>` attaches a file from the remote host (or `/file list`, `/file clear`) so the next `@bridge` question can read it (size-limited by the model window; relative paths resolve against the session cwd); `/save [name]` writes a new Claude Code session from the resumed history plus the new `@bridge` turns, and **merges the native Copilot Chat conversation that followed a `/handoff`** (matched by the handoff marker in Copilot transcripts, falling back to `session-store.db` turns when the transcript lacks the handoff user message) so the handoff results are not lost. `/diagnose` tests the selected model.
-- **Bridge Chat view (secondary)**: a dedicated webview in the sidebar with the same browse/history/continue flow, plus a **Save to Claude** button that writes the merged conversation to a new Claude Code session.
-- **Native Copilot Chat handoff**: inside `@bridge`, `/handoff [last N|full]` prefills the native Copilot Chat input box; or use the tree inline button / command `claude2copilot.prefillChat`. It respects the session's `/context` turn limit and the `contextMaxChars` / `contextTailEntries` settings.
-- **Copilot Chat → Claude Code**: browse Copilot Chat sessions, export one into `~/.claude/projects/<project>/<uuid>.jsonl` so it joins your Claude Code history and can be resumed there.
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![VS Code](https://img.shields.io/badge/VS%20Code-%5E1.150-007ACC?logo=visualstudiocode&logoColor=white)
+![Node](https://img.shields.io/badge/Node-%3E%3D22-339933?logo=node.js&logoColor=white)
 
-## How it works
+</div>
 
-The extension runs as a **workspace (remote) extension** on the Linux host, so all file paths are POSIX paths on that host and are shared by every Windows VS Code client connected over Remote SSH.
+---
 
-- Claude Code sessions: `~/.claude/projects/<encoded-cwd>/<sessionId>.jsonl`.
-- Copilot Chat sessions: `<User>/workspaceStorage/<hash>/GitHub.copilot-chat/transcripts/<sessionId>.jsonl`, merged with `<User>/globalStorage/github.copilot-chat/session-store.db` (`sessions` / `turns` tables). `<User>` is derived from the extension's `globalStorageUri` (typically `~/.vscode-server/data/User`).
-- Only stable VS Code APIs are used (TreeViews, chat participant + `vscode.lm` Language Model API, commands, the built-in `workbench.action.chat.open` command). No proposed APIs.
+## Why this exists
 
-## Development
+Claude Code is great for complex work, but long conversations accumulate context and cost.
+For **small questions inside a long session**, you often don't need the expensive model — you just need
+the relevant context.
 
-```bash
-pnpm install
-pnpm build          # bundle src/extension/extension.ts -> dist/extension.js
-pnpm watch          # rebuild on change
-pnpm typecheck      # tsc --noEmit
-pnpm test           # vitest run
-pnpm vitest run test/core/claude-reader.test.ts   # single test file
+Claude2Copilot Bridge lets you:
+
+- pick any Claude Code project and session;
+- view the history as readable, paged Markdown in Copilot Chat;
+- ask small questions with the **model currently selected in Copilot Chat** (Copilot or any
+  third-party provider such as Gemini, DeepSeek, local models);
+- optionally hand the context to Copilot's native Agent mode, or attach files from the remote host;
+- save the result as a **new Claude Code session** (a branch) in the same project folder.
+
+---
+
+## Features
+
+- **`@bridge` Copilot Chat participant** — browse, resume, chat, attach files, handoff, save.
+- **Readable paged history** — grouped by turn, separate User/Assistant blocks, collapsible
+  reasoning and tool calls.
+- **Context budgeting** — default is opening task intent + last 10 turns, with an estimate note
+  on every reply and `/context last N | full | default`.
+- **Pure Q&A mode** — `@bridge <question>` sends one request to the selected model; no tools,
+  no agent loop.
+- **Native handoff** — `/handoff` prefills a handoff prompt into native Copilot Chat for Agent
+  mode (file reading, terminal commands).
+- **File attachments** — `/file <path>` attaches remote files, or use Copilot's `#file`
+  references.
+- **Save back to Claude Code** — `/save [name]` creates a new session with the original history,
+  `@bridge` turns, and the native Copilot Chat conversation after a `/handoff`.
+- **Reverse export** — copy Copilot Chat sessions into `~/.claude/projects` as Claude Code JSONL.
+- **Works over Remote SSH** — runs as a workspace extension on the Linux host; shared state
+  across all Windows clients.
+
+---
+
+## Usage — step by step
+
+### 1. Prepare (once)
+
+1. Open Copilot Chat in VS Code (connected via Remote SSH to your Linux host).
+2. Select the model you want to use in the Copilot Chat model picker.
+3. Verify the model works:
+
+   ```
+   @bridge /diagnose
+   ```
+
+   It should respond with `Response: OK`. If it fails, check the message or the
+   **Claude <-> Copilot Bridge** output channel.
+
+### 2. Bring a Claude Code session into Copilot Chat
+
+4. Run:
+
+   ```
+   @bridge /resume
+   ```
+
+5. Pick the **project folder**.
+6. Pick the **session** (shown by its Claude session / branch name, not a hash).
+7. The most recent history page is shown (10 turns per page, grouped by User/Assistant).
+   This is only a preview — it does not call the model, run tools, or modify files.
+
+   Useful commands:
+
+   | Command | What it does |
+   |---|---|
+   | `@bridge /history 2` | Show an earlier page of history |
+   | `@bridge /context` | Inspect context selection and token estimate |
+   | `@bridge /context last 5` | Send opening intent + last 5 turns |
+   | `@bridge /context full` | Send all turns |
+   | `@bridge /context default` | Restore the default (last 10 turns) |
+
+8. Start asking small questions:
+
+   ```
+   @bridge your question here
+   ```
+
+   - Uses the model selected in step 2.
+   - Pure Q&A: no tools, no agent loop, no repeated calls.
+   - Each reply starts with a grey estimate: tokens, turns, skipped entries, clipped tool output.
+     If it is too large, reduce with `@bridge /context last N`.
+
+9. Continue with as many `@bridge <question>` turns as needed. New turns are stored in the
+   extension's `continuations/<sessionId>.json` and never modify the original Claude file.
+
+### 3. Attach files to the conversation
+
+To let the model read a script or other file from the remote host:
+
+```
+@bridge /file /absolute/path/to/script.py
 ```
 
-### Try it in VS Code (Remote SSH)
+- Relative paths resolve against the session's `cwd`.
+- Add multiple files with repeated `/file` commands.
+- `/file list` shows attachments; `/file clear` removes them.
+- Attached content is included in the next question within the model's context budget
+  (clipping is reported in the reply note).
+- `#file` references in Copilot Chat are also read automatically.
 
-1. From your Windows VS Code, connect to the Linux host and open this folder.
-2. Press F5 to launch an Extension Development Host over SSH.
-3. Open the **Claude ↔ Copilot** activity bar container to see the two session trees.
+### 4. Let native Copilot Agent read files or run commands
 
+`/handoff` creates a one-time handoff prompt and prefills it into native Copilot Chat:
 
-## Usage
+1. With the session open, run one of:
 
-### Resume a Claude Code session in Copilot Chat
+   ```
+   @bridge /handoff
+   @bridge /handoff last 5
+   @bridge /handoff full
+   ```
 
-1. Open Copilot Chat and type `@bridge /resume` (or `/list` then `/project <slug>` to browse as text).
-2. Pick a project and a session (titles come from Claude's `/branch` custom-title / agent-name, then ai-title, then the first user message).
-3. The history is shown in pages of 10 turns (`/history 2`, `/history 3`, … for older turns; long messages are clipped for display but kept in full for the model). The next message to `@bridge` goes to the model selected in Copilot Chat with the full conversation as structured context.
-4. `@bridge /diagnose` sends a tiny test request to the selected model and reports the response or the exact error. Logs are in the **Claude <-> Copilot Bridge** output channel.
+   - `/handoff` uses the session's current `/context` setting.
+   - `/handoff last N` and `/handoff full` apply only to this handoff.
+   - The prompt starts with `[claude2copilot handoff]` and is **not sent automatically**.
 
-**Claude Code Sessions** view (grouped by Claude project):
-- **Resume Claude Session in Bridge Chat** (inline icon / click): opens the session in the Bridge Chat sidebar view.
-- **Preview**: opens a read-only Markdown rendering of the parsed session.
+2. Switch to the native Copilot Chat input box, select your model and **Ask** or **Agent** mode.
+3. Append your question to the end of the prefilled prompt and send once.
+   - Agent mode can read files and run terminal commands itself.
+   - If the reply says `context-truncated-hard`, use `/handoff last 3` and regenerate.
+   - `entry-truncated` means some tool outputs were shortened in the prompt; use `/file` or
+     Agent mode if you need the full content.
 
-**Copilot Chat Sessions** view (grouped by workspace storage):
-- **Export Copilot Session to Claude Code** (inline icon): reads the transcript (or falls back to `session-store.db` turns, flagged `db-fallback-lossy`), writes a new Claude Code JSONL under the matching project directory, and records it in the manifest.
-- **Preview**: opens a read-only Markdown rendering.
+### 5. Save the result back to Claude Code
 
-Re-exporting a session that the manifest already exported overwrites the same generated file (backed up first when `backupBeforeWrite` is on) instead of creating a duplicate. Existing Claude Code session files that are not recorded in the manifest are never overwritten. Source files are always read-only, and generated files are written atomically.
+10. When done, run:
 
-Each import/export shows a summary notification and writes a report to `globalStorage/<extension>/reports/`; **Show Last Conversion Report** opens the latest one.
+    ```
+    @bridge /save small-task-result
+    ```
+
+    - Provide a name after `/save`; without one it defaults to `<original title> (Copilot)`.
+    - `/save` writes a new Claude session in the **same project folder** as the original.
+    - It includes the original Claude history, `@bridge` turns, and any native Copilot Chat
+      conversation that followed `/handoff` (matched by marker in Copilot transcripts, with
+      `session-store.db` fallback).
+
+11. The reply shows the session name, new session ID and file path.
+
+12. Resume in Claude Code:
+
+    ```
+    claude --resume <new-session-id>
+    ```
+
+    The original session remains unchanged; the saved session is a branch you can continue.
+
+### 6. Reverse export — Copilot Chat to Claude Code
+
+Open the **Claude <-> Copilot** activity bar view → **Copilot Chat Sessions** → click the export
+icon on a session. It writes a new Claude Code JSONL under the matching project directory.
+The original Copilot session stays untouched.
+
+---
+
+## Commands at a glance
+
+| Command | Purpose |
+|---|---|
+| `@bridge /resume` | Pick a project and session to resume |
+| `@bridge /list` | List Claude Code projects |
+| `@bridge /project <slug>` | List sessions in a project |
+| `@bridge /open <sessionId>` | Open a session by ID |
+| `@bridge /history <page>` | Show an earlier history page |
+| `@bridge /context [last N \| full \| default]` | View or change context selection |
+| `@bridge /file <path>` / `list` / `clear` | Attach remote files to the session |
+| `@bridge /handoff [last N \| full]` | Prefill handoff prompt into native Copilot Chat |
+| `@bridge /save [name]` | Save as a new Claude Code session |
+| `@bridge /diagnose` | Test the currently selected model |
+
+---
 
 ## Settings
 
 | Setting | Default | Description |
 |---|---|---|
-| `claude2copilot.claudeProjectsDir` | `""` | Override Claude Code projects dir (default `~/.claude/projects`). |
-| `claude2copilot.copilotUserDataDir` | `""` | Override VS Code User data dir on the remote host (default derived from `globalStorageUri`). |
-| `claude2copilot.contextMaxChars` | `24000` | Max characters of the handoff prompt. |
-| `claude2copilot.contextTailEntries` | `20` | Recent entries kept when trimming. |
-| `claude2copilot.experimental.nativeWrite` | `false` | Reserved for a future experimental native Copilot transcript writer; no effect in v1. |
-| `claude2copilot.backupBeforeWrite` | `true` | Back up a previously exported Claude file before overwriting it. |
+| `claude2copilot.claudeProjectsDir` | `""` | Override `~/.claude/projects` |
+| `claude2copilot.copilotUserDataDir` | `""` | Override VS Code User data directory on the remote host |
+| `claude2copilot.contextMaxChars` | `24000` | Max characters of the handoff prompt |
+| `claude2copilot.contextTailEntries` | `20` | Tail entries kept when trimming the handoff prompt |
+| `claude2copilot.backupBeforeWrite` | `true` | Back up an exported Claude file before overwriting |
 
-## Known limitations (v1)
+---
 
-- In `@bridge`, the resumed session history is rendered as paged Markdown in Chat; the model receives the selected context as structured multi-turn messages, and the conversation is written back to a new Claude Code session with `/save`.
-- Only the current Copilot Chat storage layout (`GitHub.copilot-chat/transcripts/*.jsonl` + `session-store.db`) is supported; legacy `chatSessions/*.jsonl` JSON-patch files are ignored.
-- Linux remote host only (vscode-server); local desktop / macOS is not targeted in v1.
-- The experimental native writer (route A) is not implemented in v1.
-- Image/document attachments are replaced with placeholders and reported as diagnostics.
-- Continuing a Claude session requires the full trimmed transcript to fit the model's context; no LLM summarization is performed.
+## How it works
+
+- Runs as a **workspace (remote) extension** on the Linux host.
+- Claude Code sessions: `~/.claude/projects/<encoded-cwd>/<sessionId>.jsonl`.
+- Copilot Chat sessions: `<User>/workspaceStorage/<hash>/GitHub.copilot-chat/transcripts/<id>.jsonl`
+  merged with `<User>/globalStorage/github.copilot-chat/session-store.db`.
+- Uses only stable VS Code APIs (TreeViews, chat participant, `vscode.lm`, built-in commands).
+- Source sessions are read-only; writes use atomic file replacement and optional backups.
+
+---
+
+## Development
+
+```bash
+pnpm install
+pnpm build          # bundle to dist/extension.js
+pnpm watch          # rebuild on change
+pnpm typecheck
+pnpm test           # vitest
+```
+
+Press **F5** in VS Code over Remote SSH to launch the Extension Development Host.
+
+---
+
+## Limitations
+
+- Linux remote host (vscode-server) is the primary target.
+- `@bridge` does not execute tools or run an agent loop; use `/handoff` for native Agent mode.
+- Only the current Copilot Chat storage layout (`transcripts/*.jsonl` + `session-store.db`) is read.
+- Image/document attachments in Claude history are replaced with placeholders and reported as diagnostics.
+- Experimental native Copilot transcript writer is not implemented.
+
+---
+
+## License
+
+[MIT](LICENSE)
